@@ -1,0 +1,492 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Resolve — a Zomato product case study by Mohit Chahar</title>
+<style>
+  :root{
+    --navy:#1B1F3B;
+    --navy-2:#252B4E;
+    --coral:#E8604C;
+    --coral-light:#FBE6E1;
+    --mint:#2EC4B6;
+    --mint-light:#E3F8F5;
+    --amber:#E2A63A;
+    --amber-light:#FBF0DC;
+    --bg:#F7F8FA;
+    --card:#FFFFFF;
+    --border:#E5E7EB;
+    --text:#1F2430;
+    --muted:#6B7280;
+  }
+  *{box-sizing:border-box;}
+  body{
+    margin:0;
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Helvetica,Arial,sans-serif;
+    background:var(--bg);
+    color:var(--text);
+  }
+  .display{ font-family: Cambria, Georgia, "Times New Roman", serif; }
+
+  header.top{
+    background:var(--navy);
+    color:#fff;
+    padding:2.4rem 6vw 2.1rem;
+    position:relative;
+    overflow:hidden;
+  }
+  header.top .blob{
+    position:absolute; border-radius:50%; opacity:.14;
+  }
+  header.top .blob.b1{ width:340px; height:340px; background:var(--coral); top:-160px; right:-80px; }
+  header.top .blob.b2{ width:220px; height:220px; background:var(--mint); bottom:-140px; left:8vw; }
+  header.top .eyebrow{
+    font-size:.72rem; letter-spacing:.14em; text-transform:uppercase; color:#B9BEDD; margin:0 0 .6rem;
+    position:relative; z-index:1;
+  }
+  header.top h1{
+    font-size:clamp(1.7rem,3.6vw,2.6rem); margin:0 0 .5rem; font-weight:700; position:relative; z-index:1;
+  }
+  header.top p.sub{
+    font-size:1rem; color:#CFD3EE; max-width:640px; margin:0; position:relative; z-index:1; line-height:1.55;
+  }
+
+  nav.tabs{
+    display:flex; gap:.5rem; padding:0 6vw; margin-top:1.6rem; position:relative; z-index:1;
+  }
+  nav.tabs button{
+    background:rgba(255,255,255,.08); border:1px solid rgba(255,255,255,.18); color:#E7E9F7;
+    padding:.55rem 1.1rem; border-radius:8px 8px 0 0; font-size:.85rem; cursor:pointer;
+    font-family:inherit; transition:background .15s ease;
+  }
+  nav.tabs button.active{ background:var(--bg); color:var(--navy); font-weight:600; border-bottom-color:var(--bg); }
+  nav.tabs button:not(.active):hover{ background:rgba(255,255,255,.15); }
+
+  main{ padding:2.2rem 6vw 4rem; max-width:1180px; margin:0 auto; }
+  .view{ display:none; }
+  .view.active{ display:block; }
+
+  .grid2{ display:grid; grid-template-columns: 1.05fr 1.4fr; gap:2rem; align-items:start; }
+  @media(max-width:880px){ .grid2{ grid-template-columns:1fr; } }
+
+  /* phone mock */
+  .phone{
+    background:#0d1024; border-radius:34px; padding:14px; width:340px; max-width:100%;
+    box-shadow:0 20px 50px rgba(27,31,59,.25); margin:0 auto;
+  }
+  .phone-screen{
+    background:#fff; border-radius:22px; overflow:hidden; min-height:560px; display:flex; flex-direction:column;
+  }
+  .phone-head{
+    background:var(--navy); color:#fff; padding:1rem 1.1rem .9rem; font-size:.8rem;
+  }
+  .phone-head .order{ font-weight:600; font-size:.95rem; margin-bottom:2px; }
+  .phone-head .meta{ color:#B9BEDD; font-size:.72rem; }
+  .phone-body{ padding:1.1rem; flex:1; display:flex; flex-direction:column; gap:1rem; }
+
+  .field-label{ font-size:.72rem; text-transform:uppercase; letter-spacing:.06em; color:var(--muted); font-weight:600; margin-bottom:.5rem; }
+
+  .issue-grid{ display:grid; grid-template-columns:1fr 1fr; gap:.55rem; }
+  .issue-btn{
+    border:1.5px solid var(--border); background:#fff; border-radius:10px; padding:.65rem .5rem;
+    font-size:.78rem; text-align:center; cursor:pointer; color:var(--text); font-family:inherit;
+    transition:all .12s ease; line-height:1.25;
+  }
+  .issue-btn:hover{ border-color:var(--navy); }
+  .issue-btn.selected{ border-color:var(--coral); background:var(--coral-light); color:#93341F; font-weight:600; }
+
+  .upload-box{
+    border:1.5px dashed var(--border); border-radius:10px; padding:1rem; text-align:center; font-size:.78rem; color:var(--muted); cursor:pointer;
+  }
+  .upload-box.filled{ border-color:var(--mint); background:var(--mint-light); color:#0E5A52; font-weight:600; }
+
+  .primary-btn{
+    background:var(--navy); color:#fff; border:none; border-radius:10px; padding:.8rem; font-size:.9rem;
+    font-weight:600; cursor:pointer; font-family:inherit; width:100%;
+  }
+  .primary-btn:disabled{ opacity:.35; cursor:not-allowed; }
+  .primary-btn:not(:disabled):hover{ background:#12152c; }
+
+  .ghost-btn{
+    background:#fff; border:1.5px solid var(--border); color:var(--navy); border-radius:10px; padding:.65rem;
+    font-size:.82rem; font-weight:600; cursor:pointer; font-family:inherit; width:100%;
+  }
+  .ghost-btn:hover{ border-color:var(--navy); }
+
+  /* engine side */
+  .panel{
+    background:var(--card); border:1px solid var(--border); border-radius:14px; padding:1.6rem;
+  }
+  .panel h3{ margin:0 0 .3rem; font-size:1.05rem; }
+  .panel p.desc{ margin:0 0 1.3rem; color:var(--muted); font-size:.86rem; }
+
+  .idle-msg{
+    display:flex; flex-direction:column; align-items:center; justify-content:center; text-align:center;
+    padding:3rem 1rem; color:var(--muted); font-size:.9rem; gap:.6rem;
+  }
+  .idle-msg .dot{ width:8px; height:8px; border-radius:50%; background:var(--border); }
+
+  .factor-row{ margin-bottom:1.1rem; }
+  .factor-row .flabel{ display:flex; justify-content:space-between; font-size:.82rem; margin-bottom:.35rem; }
+  .factor-row .flabel span:first-child{ color:var(--text); font-weight:600; }
+  .factor-row .flabel span:last-child{ color:var(--muted); }
+  .bar-track{ height:8px; background:#EEF0F3; border-radius:5px; overflow:hidden; }
+  .bar-fill{ height:100%; border-radius:5px; width:0%; transition:width .8s cubic-bezier(.2,.9,.3,1); }
+
+  .score-wrap{
+    display:flex; align-items:center; gap:1.2rem; margin:1.4rem 0 1.6rem; padding:1.1rem; border-radius:12px; background:#F9FAFB;
+  }
+  .score-ring{ position:relative; width:78px; height:78px; flex:none; }
+  .score-ring svg{ transform:rotate(-90deg); }
+  .score-ring .num{
+    position:absolute; inset:0; display:flex; align-items:center; justify-content:center;
+    font-weight:700; font-size:1.15rem;
+  }
+  .score-text .stitle{ font-weight:700; font-size:.98rem; margin-bottom:.2rem; }
+  .score-text .ssub{ font-size:.8rem; color:var(--muted); }
+
+  .outcome-card{
+    border-radius:12px; padding:1.2rem 1.3rem; display:flex; gap:.9rem; align-items:flex-start;
+  }
+  .outcome-card.route-auto{ background:var(--mint-light); border:1px solid #9FE1CB; }
+  .outcome-card.route-fast{ background:var(--amber-light); border:1px solid #F0D8A6; }
+  .outcome-card.route-review{ background:var(--coral-light); border:1px solid #F0C2B3; }
+  .outcome-card .oicon{ font-size:1.4rem; line-height:1; }
+  .outcome-card .otitle{ font-weight:700; font-size:.98rem; margin-bottom:.25rem; }
+  .outcome-card .osub{ font-size:.83rem; color:#3d3d3d; line-height:1.45; }
+
+  .step-log{ margin-top:1.4rem; font-size:.78rem; color:var(--muted); }
+  .step-log div{ padding:.25rem 0; display:flex; gap:.5rem; }
+  .step-log .tick{ color:var(--mint); font-weight:700; }
+
+  /* dashboard view */
+  .dash-toolbar{ display:flex; justify-content:space-between; align-items:center; margin-bottom:1.2rem; flex-wrap:wrap; gap:.6rem; }
+  .dash-toolbar h2{ margin:0; font-size:1.2rem; }
+  .dash-toolbar .stats{ display:flex; gap:1.6rem; }
+  .dash-toolbar .stat{ text-align:right; }
+  .dash-toolbar .stat .n{ font-weight:700; font-size:1.2rem; }
+  .dash-toolbar .stat .l{ font-size:.72rem; color:var(--muted); text-transform:uppercase; letter-spacing:.05em; }
+
+  table.queue{ width:100%; border-collapse:collapse; background:var(--card); border-radius:12px; overflow:hidden; border:1px solid var(--border); }
+  table.queue th{
+    text-align:left; font-size:.72rem; text-transform:uppercase; letter-spacing:.05em; color:var(--muted);
+    padding:.8rem 1rem; background:#FAFBFC; border-bottom:1px solid var(--border);
+  }
+  table.queue td{ padding:.85rem 1rem; font-size:.85rem; border-bottom:1px solid var(--border); vertical-align:middle; }
+  table.queue tr:last-child td{ border-bottom:none; }
+  table.queue tr.highlight{ background:#FFF9EE; }
+
+  .badge{ display:inline-block; padding:.28rem .65rem; border-radius:20px; font-size:.74rem; font-weight:600; }
+  .badge.auto{ background:var(--mint-light); color:#0E5A52; }
+  .badge.fast{ background:var(--amber-light); color:#7A5410; }
+  .badge.review{ background:var(--coral-light); color:#93341F; }
+
+  .conf-mini{ display:flex; align-items:center; gap:.5rem; }
+  .conf-mini .track{ width:70px; height:6px; background:#EEF0F3; border-radius:4px; overflow:hidden; }
+  .conf-mini .track div{ height:100%; border-radius:4px; }
+
+  .note{
+    margin-top:1.6rem; font-size:.8rem; color:var(--muted); background:#fff; border:1px solid var(--border);
+    border-radius:10px; padding:.9rem 1.1rem; line-height:1.5;
+  }
+
+  footer.foot{
+    padding:1.6rem 6vw 2.2rem; text-align:center; color:var(--muted); font-size:.78rem; border-top:1px solid var(--border);
+  }
+</style>
+</head>
+<body>
+
+<header class="top">
+  <div class="blob b1"></div>
+  <div class="blob b2"></div>
+  <p class="eyebrow">Product case study · Working prototype</p>
+  <h1 class="display">Resolve</h1>
+  <p class="sub">An evidence-scored adjudication layer for Zomato's post-order disputes — the flow, and the ops view behind it. Built by Mohit Chahar to demonstrate product thinking, not a submission of a proprietary idea.</p>
+  <nav class="tabs">
+    <button id="tab-customer" class="active">Customer flow</button>
+    <button id="tab-ops">Ops dashboard</button>
+  </nav>
+</header>
+
+<main>
+
+  <div id="view-customer" class="view active">
+    <div class="grid2">
+
+      <div>
+        <div class="phone">
+          <div class="phone-screen">
+            <div class="phone-head">
+              <div class="order">Order #ZM-88214</div>
+              <div class="meta">Cafe Amar · Boneless Butter Chicken · ₹412</div>
+            </div>
+            <div class="phone-body">
+              <div>
+                <div class="field-label">What went wrong?</div>
+                <div class="issue-grid" id="issueGrid">
+                  <button class="issue-btn" data-issue="missing" data-conf="high" data-value="low">Missing item</button>
+                  <button class="issue-btn" data-issue="wrong" data-conf="high" data-value="mid">Wrong item</button>
+                  <button class="issue-btn" data-issue="spilled" data-conf="mid" data-value="low">Spilled / damaged</button>
+                  <button class="issue-btn" data-issue="notdelivered" data-conf="low" data-value="high">Not delivered</button>
+                </div>
+              </div>
+              <div>
+                <div class="field-label">Add a photo</div>
+                <div class="upload-box" id="uploadBox">Tap to attach photo evidence</div>
+              </div>
+              <div style="margin-top:auto; display:flex; flex-direction:column; gap:.6rem;">
+                <button class="primary-btn" id="submitBtn" disabled>Submit for review</button>
+                <button class="ghost-btn" id="resetBtn" style="display:none;">Try another scenario</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="panel">
+        <h3>Resolve engine</h3>
+        <p class="desc">Scores the claim on evidence, order value, and partner history — then routes it.</p>
+
+        <div id="engineIdle" class="idle-msg">
+          <span class="dot"></span>
+          <span>Pick an issue and a photo on the left to see how a claim gets scored.</span>
+        </div>
+
+        <div id="engineActive" style="display:none;">
+          <div class="factor-row">
+            <div class="flabel"><span>Evidence clarity</span><span id="fEvidenceVal">—</span></div>
+            <div class="bar-track"><div class="bar-fill" id="fEvidence" style="background:var(--mint);"></div></div>
+          </div>
+          <div class="factor-row">
+            <div class="flabel"><span>Order value risk</span><span id="fValueVal">—</span></div>
+            <div class="bar-track"><div class="bar-fill" id="fValue" style="background:var(--coral);"></div></div>
+          </div>
+          <div class="factor-row">
+            <div class="flabel"><span>Restaurant dispute history</span><span id="fHistoryVal">—</span></div>
+            <div class="bar-track"><div class="bar-fill" id="fHistory" style="background:var(--navy-2);"></div></div>
+          </div>
+
+          <div class="score-wrap">
+            <div class="score-ring">
+              <svg width="78" height="78">
+                <circle cx="39" cy="39" r="32" stroke="#EEF0F3" stroke-width="9" fill="none"/>
+                <circle id="scoreCircle" cx="39" cy="39" r="32" stroke="var(--mint)" stroke-width="9" fill="none"
+                  stroke-dasharray="201" stroke-dashoffset="201" stroke-linecap="round"/>
+              </svg>
+              <div class="num" id="scoreNum">0%</div>
+            </div>
+            <div class="score-text">
+              <div class="stitle">Confidence score</div>
+              <div class="ssub" id="scoreSub">Weighs all three factors above into one routing decision.</div>
+            </div>
+          </div>
+
+          <div id="outcomeCard" class="outcome-card">
+            <div class="oicon" id="outcomeIcon"></div>
+            <div>
+              <div class="otitle" id="outcomeTitle"></div>
+              <div class="osub" id="outcomeSub"></div>
+            </div>
+          </div>
+
+          <div class="step-log" id="stepLog"></div>
+        </div>
+      </div>
+
+    </div>
+
+    <div class="note">This is a simulated scoring model for demonstration — four fixed scenarios, not a live AI call. In production, the confidence engine would be trained and calibrated on real dispute outcomes, with thresholds owned jointly by product, policy and trust-and-safety.</div>
+  </div>
+
+  <div id="view-ops" class="view">
+    <div class="dash-toolbar">
+      <h2 class="display">Dispute queue — today</h2>
+      <div class="stats">
+        <div class="stat"><div class="n">62%</div><div class="l">Auto-resolved</div></div>
+        <div class="stat"><div class="n">4 min</div><div class="l">Avg. time, auto lane</div></div>
+        <div class="stat"><div class="n">2</div><div class="l">Awaiting restaurant</div></div>
+      </div>
+    </div>
+
+    <table class="queue">
+      <thead>
+        <tr><th>Order</th><th>Issue</th><th>Value</th><th>Confidence</th><th>Route</th><th>Status</th></tr>
+      </thead>
+      <tbody id="queueBody"></tbody>
+    </table>
+
+    <div class="note">Rows above are illustrative sample data for the prototype. In a real rollout, this queue would be the support/ops-facing surface — the same routing shown in the customer flow tab, viewed from the operator side.</div>
+  </div>
+
+</main>
+
+<footer class="foot">
+  Prototype built for a Zomato / Eternal product management application — Mohit Chahar. Independent research and demonstration, not an unsolicited product submission.
+</footer>
+
+<script>
+  const tabCustomer = document.getElementById('tab-customer');
+  const tabOps = document.getElementById('tab-ops');
+  const viewCustomer = document.getElementById('view-customer');
+  const viewOps = document.getElementById('view-ops');
+
+  tabCustomer.addEventListener('click', () => {
+    tabCustomer.classList.add('active'); tabOps.classList.remove('active');
+    viewCustomer.classList.add('active'); viewOps.classList.remove('active');
+  });
+  tabOps.addEventListener('click', () => {
+    tabOps.classList.add('active'); tabCustomer.classList.remove('active');
+    viewOps.classList.add('active'); viewCustomer.classList.remove('active');
+    renderQueue();
+  });
+
+  let selectedIssue = null;
+  let photoAttached = false;
+
+  const issueButtons = document.querySelectorAll('.issue-btn');
+  const uploadBox = document.getElementById('uploadBox');
+  const submitBtn = document.getElementById('submitBtn');
+  const resetBtn = document.getElementById('resetBtn');
+  const engineIdle = document.getElementById('engineIdle');
+  const engineActive = document.getElementById('engineActive');
+
+  issueButtons.forEach(btn => {
+    btn.addEventListener('click', () => {
+      issueButtons.forEach(b => b.classList.remove('selected'));
+      btn.classList.add('selected');
+      selectedIssue = btn.dataset;
+      updateSubmitState();
+    });
+  });
+
+  uploadBox.addEventListener('click', () => {
+    photoAttached = !photoAttached;
+    uploadBox.textContent = photoAttached ? 'Photo attached ✓' : 'Tap to attach photo evidence';
+    uploadBox.classList.toggle('filled', photoAttached);
+    updateSubmitState();
+  });
+
+  function updateSubmitState(){
+    submitBtn.disabled = !(selectedIssue && photoAttached);
+  }
+
+  function setBar(id, valId, level){
+    const map = { low: 30, mid: 62, high: 90 };
+    const labelMap = { low: 'Low', mid: 'Moderate', high: 'Strong' };
+    document.getElementById(id).style.width = map[level] + '%';
+    document.getElementById(valId).textContent = labelMap[level];
+  }
+
+  submitBtn.addEventListener('click', () => {
+    submitBtn.style.display = 'none';
+    resetBtn.style.display = 'block';
+    engineIdle.style.display = 'none';
+    engineActive.style.display = 'block';
+
+    const evidenceLevel = photoAttached ? selectedIssue.conf : 'low';
+    const valueLevel = selectedIssue.value;
+    const historyLevel = 'high';
+
+    setBar('fEvidence','fEvidenceVal', evidenceLevel);
+    setBar('fValue','fValueVal', valueLevel === 'high' ? 'low' : valueLevel === 'mid' ? 'mid' : 'high');
+    setBar('fHistory','fHistoryVal', historyLevel);
+
+    const weights = { low:1, mid:2, high:3 };
+    const evidenceScore = weights[evidenceLevel];
+    const valueScore = valueLevel === 'high' ? 1 : valueLevel === 'mid' ? 2 : 3;
+    const historyScore = 3;
+    const raw = (evidenceScore*2 + valueScore + historyScore) / (2*3 + 3 + 3);
+    const pct = Math.round(raw * 100);
+
+    const circle = document.getElementById('scoreCircle');
+    const circumference = 201;
+    const offset = circumference - (pct/100)*circumference;
+    const scoreNum = document.getElementById('scoreNum');
+    const outcomeCard = document.getElementById('outcomeCard');
+    const outcomeIcon = document.getElementById('outcomeIcon');
+    const outcomeTitle = document.getElementById('outcomeTitle');
+    const outcomeSub = document.getElementById('outcomeSub');
+    const stepLog = document.getElementById('stepLog');
+
+    let route, color;
+    if (pct >= 72) { route = 'auto'; color = 'var(--mint)'; }
+    else if (pct >= 45) { route = 'fast'; color = 'var(--amber)'; }
+    else { route = 'review'; color = 'var(--coral)'; }
+
+    setTimeout(() => {
+      circle.setAttribute('stroke', color);
+      circle.style.strokeDashoffset = offset;
+      scoreNum.textContent = pct + '%';
+    }, 150);
+
+    setTimeout(() => {
+      outcomeCard.className = 'outcome-card route-' + route;
+      if (route === 'auto') {
+        outcomeIcon.textContent = '✓';
+        outcomeTitle.textContent = 'Refunded instantly';
+        outcomeSub.textContent = '₹412 credited back now. Evidence and order metadata cleared the auto-resolve threshold — no restaurant review needed.';
+      } else if (route === 'fast') {
+        outcomeIcon.textContent = '↻';
+        outcomeTitle.textContent = 'Fast-tracked to a human reviewer';
+        outcomeSub.textContent = 'Confidence is in the middle band — a support agent will confirm within the hour, ahead of the standard queue.';
+      } else {
+        outcomeIcon.textContent = '!';
+        outcomeTitle.textContent = 'Sent for restaurant + evidence review';
+        outcomeSub.textContent = 'Low confidence or high order value — this claim needs the restaurant partner\'s input before a refund is issued.';
+      }
+      stepLog.innerHTML = `
+        <div><span class="tick">✓</span> Evidence captured: ${photoAttached ? 'photo received' : 'no photo'}</div>
+        <div><span class="tick">✓</span> Order value checked against risk threshold</div>
+        <div><span class="tick">✓</span> Restaurant partner dispute history pulled</div>
+        <div><span class="tick">✓</span> Routed by confidence band, not by default</div>
+      `;
+    }, 950);
+  });
+
+  resetBtn.addEventListener('click', () => {
+    selectedIssue = null; photoAttached = false;
+    issueButtons.forEach(b => b.classList.remove('selected'));
+    uploadBox.textContent = 'Tap to attach photo evidence';
+    uploadBox.classList.remove('filled');
+    submitBtn.style.display = 'block'; submitBtn.disabled = true;
+    resetBtn.style.display = 'none';
+    engineActive.style.display = 'none';
+    engineIdle.style.display = 'flex';
+  });
+
+  const queueData = [
+    { order:'ZM-88214', issue:'Missing item', value:'₹412', conf:88, route:'auto', status:'Refunded · 3 min ago' },
+    { order:'ZM-88201', issue:'Wrong item', value:'₹640', conf:76, route:'auto', status:'Refunded · 11 min ago' },
+    { order:'ZM-88190', issue:'Spilled / damaged', value:'₹289', conf:58, route:'fast', status:'With agent · 6 min' },
+    { order:'ZM-88177', issue:'Not delivered', value:'₹1,240', conf:34, route:'review', status:'Awaiting restaurant' },
+    { order:'ZM-88165', issue:'Not delivered', value:'₹2,050', conf:22, route:'review', status:'Awaiting restaurant', highlight:true },
+    { order:'ZM-88150', issue:'Missing item', value:'₹150', conf:91, route:'auto', status:'Refunded · 34 min ago' },
+  ];
+
+  function renderQueue(){
+    const body = document.getElementById('queueBody');
+    if (body.dataset.rendered) return;
+    body.dataset.rendered = '1';
+    const routeMeta = {
+      auto: { label:'Auto-resolve', cls:'auto', color:'var(--mint)' },
+      fast: { label:'Fast-track', cls:'fast', color:'var(--amber)' },
+      review: { label:'Restaurant review', cls:'review', color:'var(--coral)' },
+    };
+    body.innerHTML = queueData.map(row => {
+      const rm = routeMeta[row.route];
+      return `<tr class="${row.highlight ? 'highlight':''}">
+        <td>${row.order}</td>
+        <td>${row.issue}</td>
+        <td>${row.value}</td>
+        <td><div class="conf-mini"><div class="track"><div style="width:${row.conf}%; background:${rm.color};"></div></div><span>${row.conf}%</span></div></td>
+        <td><span class="badge ${rm.cls}">${rm.label}</span></td>
+        <td>${row.status}</td>
+      </tr>`;
+    }).join('');
+  }
+</script>
+
+</body>
+</html>

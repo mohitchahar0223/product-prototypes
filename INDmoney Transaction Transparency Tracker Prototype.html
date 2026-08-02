@@ -1,0 +1,212 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>INDmoney — Transaction Transparency Tracker (Prototype)</title>
+<style>
+  :root{
+    --navy:#152238;
+    --paper:#F3F1E9;
+    --paper-line:#d9d4c2;
+    --ink:#20241f;
+    --maroon:#7A1F2B;
+    --gold:#a9832f;
+    --muted:#6b6b60;
+    --green:#2f5d3a;
+  }
+  html,body{ margin:0; padding:0; }
+  body{
+    font-family: Georgia, 'Iowan Old Style', serif;
+    background: var(--navy);
+    background-image:
+      radial-gradient(circle at 15% 10%, rgba(255,255,255,0.04), transparent 40%),
+      radial-gradient(circle at 85% 90%, rgba(255,255,255,0.03), transparent 40%);
+    color: var(--paper);
+    padding: 28px 18px 40px;
+    min-height: 100vh;
+    box-sizing: border-box;
+  }
+  .masthead{ text-align:center; margin-bottom: 22px; }
+  .masthead .eyebrow{
+    font-family: 'Courier New', monospace; letter-spacing: 3px; font-size: 11px;
+    color: var(--gold); text-transform: uppercase;
+  }
+  .masthead h1{ font-size: 26px; margin: 6px 0 4px; font-weight: 700; letter-spacing: 0.3px; }
+  .masthead p{ font-size: 13px; color: #c9cedb; max-width: 480px; margin: 0 auto; line-height: 1.5; }
+
+  .passbook{
+    max-width: 460px; margin: 0 auto; background: var(--paper); color: var(--ink);
+    border-radius: 3px; box-shadow: 0 18px 40px rgba(0,0,0,0.35); position: relative; overflow: hidden;
+  }
+  .passbook::before{
+    content:""; position:absolute; left:0; top:0; bottom:0; width:34px;
+    background: repeating-linear-gradient(180deg, transparent 0 6px, rgba(0,0,0,0.05) 6px 7px);
+    border-right: 1px dashed var(--paper-line);
+  }
+  .passbook-inner{ padding: 22px 22px 22px 46px; }
+  .row1{ display:flex; justify-content:space-between; align-items:flex-start; gap: 12px; }
+  .txn-label{ font-family:'Courier New',monospace; font-size:10px; letter-spacing:2px; color:var(--muted); text-transform:uppercase; }
+  .txn-amount{ font-size: 26px; font-weight:700; margin-top:2px; }
+  .txn-ref{ font-family:'Courier New',monospace; font-size:11px; color:var(--muted); margin-top:2px; }
+
+  .mode-toggle{ display:flex; gap:6px; flex-shrink:0; }
+  .mode-toggle button{
+    font-family:'Courier New',monospace; font-size:10px; letter-spacing:1px;
+    padding:5px 9px; border-radius:14px; border:1px solid var(--paper-line);
+    background:transparent; color:var(--ink); cursor:pointer; text-transform:uppercase;
+  }
+  .mode-toggle button.active{ background:var(--navy); color:var(--paper); border-color:var(--navy); }
+
+  .divider{ border-top:1px dashed var(--paper-line); margin:16px 0; }
+
+  .alert{
+    display:none; background: #fbeceb; border: 1px solid #e2b3ae; color: var(--maroon);
+    font-size: 12.5px; padding: 10px 12px; border-radius: 4px; margin-bottom: 14px; line-height:1.5;
+  }
+  .alert.show{ display:block; }
+  .alert b{ font-weight:700; }
+
+  .stage{ position: relative; padding-left: 28px; padding-bottom: 22px; }
+  .stage:last-child{ padding-bottom:0; }
+  .stage::before{
+    content:""; position:absolute; left:6px; top:2px; bottom:-4px; width:1px; background: var(--paper-line);
+  }
+  .stage:last-child::before{ display:none; }
+  .dot{
+    position:absolute; left:0; top:0; width:13px; height:13px; border-radius:50%;
+    background: #fff; border:2px solid var(--paper-line); transition: all .3s ease;
+  }
+  .stage.done .dot{ background: var(--green); border-color: var(--green); }
+  .stage.current .dot{ background: var(--gold); border-color: var(--gold); box-shadow: 0 0 0 4px rgba(169,131,47,0.2); }
+  .stage.pending .dot{ opacity:0.5; }
+
+  .stage-title{ font-weight:700; font-size:14px; display:flex; align-items:center; gap:8px; flex-wrap:wrap; }
+  .stage-time{ font-family:'Courier New',monospace; font-size:11px; color:var(--muted); margin-top:2px; }
+  .stage-reason{ font-size:12.5px; color:#4a4a40; margin-top:4px; line-height:1.5; font-style:italic; }
+  .stage.pending .stage-title, .stage.pending .stage-time, .stage.pending .stage-reason{ opacity: 0.45; font-style:normal; }
+
+  .stamp{
+    display:inline-block; font-family:'Courier New', monospace; font-size:9.5px; letter-spacing:1px;
+    border:1.5px solid var(--green); color:var(--green); padding:1px 6px; border-radius:3px;
+    transform: rotate(-4deg); text-transform:uppercase;
+  }
+  .stamp.pending{ border-color:var(--gold); color:var(--gold); }
+
+  .actions{ display:flex; gap:10px; margin-top:18px; }
+  .btn{
+    flex:1; text-align:center; font-family:'Courier New',monospace; font-size:11px; letter-spacing:1px;
+    padding:10px 8px; border-radius:4px; cursor:pointer; text-transform:uppercase; border:1px solid transparent;
+  }
+  .btn-primary{ background:var(--navy); color:var(--paper); }
+  .btn-secondary{ background:transparent; color:var(--navy); border-color:var(--navy); }
+  .btn:active{ transform: translateY(1px); }
+
+  .footnote{
+    max-width:460px; margin: 16px auto 0; font-size:11px; color:#9aa1b3; text-align:center; line-height:1.5;
+  }
+</style>
+</head>
+<body>
+
+  <div class="masthead">
+    <div class="eyebrow">INDmoney &middot; Prototype</div>
+    <h1>Transaction Transparency Tracker</h1>
+    <p>Every rupee in motion, tracked like a parcel &mdash; not a mystery. This is a concept mockup, not a live feature.</p>
+  </div>
+
+  <div class="passbook">
+    <div class="passbook-inner">
+      <div class="row1">
+        <div>
+          <div class="txn-label">Withdrawal</div>
+          <div class="txn-amount">&#8377;42,500</div>
+          <div class="txn-ref">REF: INDW-2607-88213</div>
+        </div>
+        <div class="mode-toggle">
+          <button id="btn-normal" class="active" onclick="setMode('normal')">On time</button>
+          <button id="btn-delayed" onclick="setMode('delayed')">Delayed</button>
+        </div>
+      </div>
+
+      <div id="alert" class="alert">
+        <b>We're waiting on your bank, not sitting on your money.</b><br>
+        <span id="alert-body"></span>
+      </div>
+
+      <div class="divider"></div>
+
+      <div id="stages"></div>
+
+      <div class="actions">
+        <div class="btn btn-primary">Download proof of transaction</div>
+        <div class="btn btn-secondary">Ask a question</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="footnote">
+    Toggle "On time" vs "Delayed" above to see how the same screen proactively explains a stuck transfer instead of leaving it on a silent "Processing&hellip;" state.
+  </div>
+
+<script>
+  var STAGES = [
+    {key:"initiated", title:"Withdrawal initiated", reason:"Request received and queued for verification."},
+    {key:"verified",  title:"Verified",              reason:"Identity and account checks passed."},
+    {key:"bank",      title:"With partner bank",     reason:"Funds released to your bank's settlement rail."},
+    {key:"credited",  title:"Credited to your account", reason:"Funds should now reflect in your bank statement."}
+  ];
+
+  var mode = "normal";
+
+  function timeStr(offsetMin){
+    var d = new Date(Date.now() - offsetMin*60000);
+    return d.toLocaleString('en-IN', {day:'2-digit', month:'short', hour:'2-digit', minute:'2-digit'});
+  }
+
+  function setMode(m){
+    mode = m;
+    document.getElementById('btn-normal').classList.toggle('active', m === 'normal');
+    document.getElementById('btn-delayed').classList.toggle('active', m === 'delayed');
+    render();
+  }
+
+  function render(){
+    var isDelayed = mode === "delayed";
+    var currentIndex = isDelayed ? 2 : 3;
+    var timestamps = [340, 300, isDelayed ? 260 : 40, isDelayed ? null : 5];
+
+    var alertEl = document.getElementById('alert');
+    if (isDelayed){
+      alertEl.classList.add('show');
+      document.getElementById('alert-body').textContent =
+        "This transfer has been with the partner bank longer than usual (since " + timeStr(260) + "). We've pinged them again and will update you within 4 hours — no need to raise a ticket.";
+    } else {
+      alertEl.classList.remove('show');
+    }
+
+    var html = "";
+    STAGES.forEach(function(s, i){
+      var status = i < currentIndex ? "done" : (i === currentIndex ? "current" : "pending");
+      var stampHtml = "";
+      if (status === "done") stampHtml = '<span class="stamp">confirmed</span>';
+      else if (status === "current" && isDelayed && i === 2) stampHtml = '<span class="stamp pending">in progress</span>';
+
+      var timeHtml = "";
+      if (timestamps[i] && status !== "pending"){
+        timeHtml = '<div class="stage-time">' + timeStr(timestamps[i]) + '</div>';
+      }
+
+      html += '<div class="stage ' + status + '">' +
+                '<div class="dot"></div>' +
+                '<div class="stage-title">' + s.title + stampHtml + '</div>' +
+                timeHtml +
+                '<div class="stage-reason">' + s.reason + '</div>' +
+              '</div>';
+    });
+    document.getElementById('stages').innerHTML = html;
+  }
+
+  render();
+</script>
+</body>
+</html>

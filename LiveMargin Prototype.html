@@ -1,0 +1,353 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>LiveMargin — iProfit Project-to-Finance Sync</title>
+<style>
+  :root{
+    --ink:#1C2B2E;
+    --paper:#F7F6F2;
+    --panel:#FFFFFF;
+    --line:#E4E1D8;
+    --navy:#0F3B4D;
+    --navy-soft:#E8EEF0;
+    --teal:#2A9D8F;
+    --teal-soft:#E3F2F0;
+    --amber:#B45309;
+    --amber-soft:#FBECDD;
+    --brick:#9C3B2E;
+    --brick-soft:#F7E6E3;
+    --muted:#6B7278;
+  }
+  *{box-sizing:border-box;}
+  html,body{margin:0;padding:0;}
+  body{
+    background:var(--paper);
+    color:var(--ink);
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Helvetica,Arial,sans-serif;
+    min-height:100vh;
+  }
+  .num{font-family:"SF Mono","JetBrains Mono","Courier New",monospace; font-variant-numeric: tabular-nums;}
+
+  /* ---- top bar ---- */
+  .topbar{
+    display:flex; align-items:center; justify-content:space-between;
+    padding:14px 28px; background:var(--navy); color:#fff;
+  }
+  .brand{display:flex; align-items:center; gap:10px;}
+  .brand .mark{
+    width:28px;height:28px;border-radius:7px;
+    background:linear-gradient(135deg,var(--teal),#1c6e63);
+    display:flex;align-items:center;justify-content:center;
+    font-weight:700; font-size:14px;
+  }
+  .brand .name{font-weight:600; font-size:16px; letter-spacing:.2px;}
+  .brand .sub{font-size:11px; color:#B9C9CC; margin-top:1px;}
+  .tabs{display:flex; gap:4px;}
+  .tab{
+    font-size:13px; padding:7px 14px; border-radius:7px; color:#C7D6D8; cursor:pointer;
+  }
+  .tab.active{background:rgba(255,255,255,.12); color:#fff; font-weight:600;}
+
+  /* ---- kpi strip ---- */
+  .kpis{
+    display:grid; grid-template-columns:repeat(4,1fr); gap:1px;
+    background:var(--line); border-bottom:1px solid var(--line);
+  }
+  .kpi{background:var(--panel); padding:16px 24px;}
+  .kpi .label{font-size:11px; text-transform:uppercase; letter-spacing:.6px; color:var(--muted); margin-bottom:6px;}
+  .kpi .value{font-size:26px; font-weight:600; color:var(--navy);}
+  .kpi .delta{font-size:12px; margin-top:4px;}
+  .delta.good{color:var(--teal);}
+  .delta.warn{color:var(--amber);}
+
+  /* ---- main layout ---- */
+  .main{display:grid; grid-template-columns:280px 1fr 320px; min-height:calc(100vh - 130px);}
+  .rail{background:var(--panel); border-right:1px solid var(--line); padding:18px 0;}
+  .rail h3{font-size:11px; text-transform:uppercase; letter-spacing:.6px; color:var(--muted); padding:0 18px; margin:0 0 10px;}
+  .proj{
+    display:flex; align-items:center; gap:10px; padding:11px 18px; cursor:pointer;
+    border-left:3px solid transparent;
+  }
+  .proj:hover{background:var(--paper);}
+  .proj.selected{background:var(--navy-soft); border-left-color:var(--navy);}
+  .dot{width:9px;height:9px;border-radius:50%; flex:0 0 auto;}
+  .dot.ok{background:var(--teal);}
+  .dot.warn{background:var(--amber);}
+  .dot.risk{background:var(--brick);}
+  .proj .pname{font-size:13.5px; font-weight:600; color:var(--ink);}
+  .proj .pmeta{font-size:11px; color:var(--muted);}
+
+  .feed{padding:22px 26px; overflow-y:auto;}
+  .feed h2{font-size:15px; margin:0 0 4px; color:var(--navy);}
+  .feed .sub{font-size:12.5px; color:var(--muted); margin-bottom:18px;}
+
+  .timeline{
+    background:var(--panel); border:1px solid var(--line); border-radius:10px;
+    padding:18px 20px; margin-bottom:20px;
+  }
+  .timeline .t-head{display:flex; justify-content:space-between; align-items:baseline; margin-bottom:14px;}
+  .timeline .t-head .name{font-weight:700; font-size:15px;}
+  .timeline .t-head .tag{
+    font-size:11px; padding:3px 9px; border-radius:20px; font-weight:600;
+  }
+  .tag.synced{background:var(--teal-soft); color:#166b60;}
+  .tag.gap{background:var(--amber-soft); color:var(--amber);}
+  .tag.risk{background:var(--brick-soft); color:var(--brick);}
+  .track{position:relative; height:34px; background:#F0EFE9; border-radius:8px; margin-bottom:8px; overflow:hidden;}
+  .track .fill-del{position:absolute; top:0; left:0; height:100%; background:var(--navy);}
+  .track .fill-fin{position:absolute; top:0; left:0; height:100%; background:var(--teal); opacity:.55;}
+  .track .now{position:absolute; top:-4px; bottom:-4px; width:2px; background:var(--brick);}
+  .track-labels{display:flex; justify-content:space-between; font-size:10.5px; color:var(--muted);}
+  .legend{display:flex; gap:16px; font-size:11px; color:var(--muted); margin-top:10px;}
+  .legend span{display:flex; align-items:center; gap:5px;}
+  .sw{width:10px;height:10px;border-radius:3px;}
+
+  .event{
+    display:flex; gap:12px; padding:12px 0; border-bottom:1px solid var(--line);
+  }
+  .event:last-child{border-bottom:none;}
+  .event .e-icon{
+    width:30px;height:30px;border-radius:8px; flex:0 0 auto;
+    display:flex;align-items:center;justify-content:center; font-size:14px;
+  }
+  .e-icon.sync{background:var(--teal-soft); color:#166b60;}
+  .e-icon.alert{background:var(--amber-soft); color:var(--amber);}
+  .e-icon.crit{background:var(--brick-soft); color:var(--brick);}
+  .event .e-body .e-title{font-size:13.5px; font-weight:600;}
+  .event .e-body .e-desc{font-size:12.5px; color:var(--muted); margin-top:2px;}
+  .event .e-time{margin-left:auto; font-size:11px; color:var(--muted); white-space:nowrap;}
+  .ack{
+    font-size:11px; border:1px solid var(--line); background:#fff; border-radius:6px;
+    padding:4px 9px; cursor:pointer; color:var(--navy); font-weight:600; margin-left:10px;
+  }
+  .ack:hover{background:var(--navy-soft);}
+  .ack.done{background:var(--teal-soft); border-color:var(--teal); color:#166b60; cursor:default;}
+
+  /* ---- right detail panel ---- */
+  .detail{background:var(--panel); border-left:1px solid var(--line); padding:22px 22px;}
+  .detail h3{font-size:11px; text-transform:uppercase; letter-spacing:.6px; color:var(--muted); margin:0 0 14px;}
+  .d-title{font-size:17px; font-weight:700; margin-bottom:2px;}
+  .d-client{font-size:12.5px; color:var(--muted); margin-bottom:18px;}
+  .stat-row{display:flex; justify-content:space-between; padding:9px 0; border-bottom:1px solid var(--line); font-size:13px;}
+  .stat-row .k{color:var(--muted);}
+  .stat-row .v{font-weight:600;}
+  .bar-wrap{margin:16px 0 6px;}
+  .bar-label{display:flex; justify-content:space-between; font-size:12px; margin-bottom:6px;}
+  .bar-bg{height:10px; background:#EEEDE7; border-radius:6px; overflow:hidden;}
+  .bar-fill{height:100%; border-radius:6px;}
+  .note{
+    margin-top:18px; font-size:12px; line-height:1.5; color:var(--muted);
+    background:var(--paper); border:1px dashed var(--line); border-radius:8px; padding:12px;
+  }
+  .note b{color:var(--ink);}
+</style>
+</head>
+<body>
+
+  <div class="topbar">
+    <div class="brand">
+      <div class="mark">iP</div>
+      <div>
+        <div class="name">iProfit · LiveMargin</div>
+        <div class="sub">Real-time Project-to-Finance Sync</div>
+      </div>
+    </div>
+    <div class="tabs">
+      <div class="tab">Project Management</div>
+      <div class="tab active">LiveMargin</div>
+      <div class="tab">Finance & Accounting</div>
+      <div class="tab">CEO Dashboard</div>
+    </div>
+  </div>
+
+  <div class="kpis">
+    <div class="kpi">
+      <div class="label">Time to Finance Visibility</div>
+      <div class="value num">42 min</div>
+      <div class="delta good">↓ from ~30-day cycle</div>
+    </div>
+    <div class="kpi">
+      <div class="label">Projects Synced Live</div>
+      <div class="value num">18 / 18</div>
+      <div class="delta good">100% of active projects</div>
+    </div>
+    <div class="kpi">
+      <div class="label">Revenue at Risk (this cycle)</div>
+      <div class="value num">₹6.4L</div>
+      <div class="delta warn">3 projects flagged</div>
+    </div>
+    <div class="kpi">
+      <div class="label">Manual Reconciliation Hours</div>
+      <div class="value num">4.5 hrs</div>
+      <div class="delta good">↓ from ~18 hrs / month-end</div>
+    </div>
+  </div>
+
+  <div class="main">
+    <!-- LEFT RAIL -->
+    <div class="rail">
+      <h3>Active Projects</h3>
+      <div id="projList"></div>
+    </div>
+
+    <!-- CENTER FEED -->
+    <div class="feed">
+      <h2>Handoff Timeline</h2>
+      <div class="sub">Delivery status and Finance visibility for the selected project — the gap between the two bars is the leakage window this feature closes.</div>
+      <div class="timeline" id="timelineCard"></div>
+
+      <h2 style="margin-top:26px;">Sync & Alert Feed</h2>
+      <div class="sub">Every event below fires automatically — no manual handoff between Project Management and Finance.</div>
+      <div id="eventFeed"></div>
+    </div>
+
+    <!-- RIGHT DETAIL -->
+    <div class="detail" id="detailPanel"></div>
+  </div>
+
+<script>
+const projects = [
+  {
+    id:'p1', name:'AlmaBay — Platform Rebuild', client:'AlmaBay Technologies', status:'risk',
+    billing:'Fixed Price', budget:2400000, actual:2260000, utilPct:94,
+    delDone:100, finVisible:35,
+    events:[
+      {type:'crit', title:'Budget threshold breached (85%)', desc:'Actual cost crossed 85% of ₹24L fixed budget. Finance notified automatically.', time:'12 min ago', ack:false},
+      {type:'alert', title:'Project marked "Closed" by Delivery', desc:'Final invoice reconciliation task auto-created in Finance & Accounting.', time:'40 min ago', ack:false},
+      {type:'sync', title:'Timesheet batch synced', desc:'214 hours logged this week reflected in project cost in real time.', time:'2 hrs ago', ack:true},
+    ]
+  },
+  {
+    id:'p2', name:'Antier — Managed Support Retainer', client:'Antier Solutions', status:'warn',
+    billing:'Time & Materials', budget:1800000, actual:1390000, utilPct:77,
+    delDone:64, finVisible:64,
+    events:[
+      {type:'alert', title:'Utilisation dipped below 70%', desc:'Bench risk flagged for 2 consultants on this account.', time:'1 hr ago', ack:false},
+      {type:'sync', title:'Monthly retainer invoice generated', desc:'Auto-triggered from logged hours — no manual entry required.', time:'6 hrs ago', ack:true},
+    ]
+  },
+  {
+    id:'p3', name:'iScuela — LMS Integration', client:'iScuela Pvt Ltd', status:'ok',
+    billing:'Fixed Price', budget:950000, actual:410000, utilPct:43,
+    delDone:45, finVisible:45,
+    events:[
+      {type:'sync', title:'Sprint 4 delivery marked complete', desc:'Finance milestone billing trigger created for ₹2.1L.', time:'3 hrs ago', ack:true},
+      {type:'sync', title:'Resource reallocated', desc:'1 engineer moved from bench to this project — cost basis updated live.', time:'1 day ago', ack:true},
+    ]
+  },
+  {
+    id:'p4', name:'HDFC Vendor Portal — Phase 2', client:'HDFC Bank', status:'ok',
+    billing:'Time & Materials', budget:3200000, actual:1180000, utilPct:37,
+    delDone:38, finVisible:38,
+    events:[
+      {type:'sync', title:'Weekly timesheet sync complete', desc:'All 6 assigned consultants logged and reconciled.', time:'5 hrs ago', ack:true},
+    ]
+  },
+];
+
+let selected = 'p1';
+
+function fmtINR(n){
+  return '₹' + (n/100000).toFixed(1) + 'L';
+}
+
+function renderList(){
+  const el = document.getElementById('projList');
+  el.innerHTML = projects.map(p => `
+    <div class="proj ${p.id===selected?'selected':''}" onclick="selectProject('${p.id}')">
+      <div class="dot ${p.status}"></div>
+      <div>
+        <div class="pname">${p.name}</div>
+        <div class="pmeta">${p.billing} · ${p.utilPct}% utilised</div>
+      </div>
+    </div>
+  `).join('');
+}
+
+function renderTimeline(p){
+  const gapTag = p.delDone - p.finVisible;
+  const tagClass = p.status==='risk' ? 'risk' : (gapTag>0 ? 'gap' : 'synced');
+  const tagText = p.status==='risk' ? 'Margin at risk' : (gapTag>0 ? `${gapTag}pt visibility gap` : 'Fully synced');
+  document.getElementById('timelineCard').innerHTML = `
+    <div class="t-head">
+      <div class="name">${p.name}</div>
+      <div class="tag ${tagClass}">${tagText}</div>
+    </div>
+    <div class="track-labels"><span>Delivery Progress</span><span>${p.delDone}%</span></div>
+    <div class="track"><div class="fill-del" style="width:${p.delDone}%"></div></div>
+    <div class="track-labels"><span>Finance Visibility</span><span>${p.finVisible}%</span></div>
+    <div class="track"><div class="fill-fin" style="width:${p.finVisible}%"></div></div>
+    <div class="legend">
+      <span><div class="sw" style="background:var(--navy)"></div> Delivery status</span>
+      <span><div class="sw" style="background:var(--teal); opacity:.55"></div> Finance visibility</span>
+    </div>
+  `;
+}
+
+function iconFor(type){
+  if(type==='crit') return {cls:'crit', glyph:'!'};
+  if(type==='alert') return {cls:'alert', glyph:'●'};
+  return {cls:'sync', glyph:'✓'};
+}
+
+function renderFeed(p){
+  const el = document.getElementById('eventFeed');
+  el.innerHTML = p.events.map((e,i) => {
+    const ic = iconFor(e.type);
+    return `
+    <div class="event">
+      <div class="e-icon ${ic.cls}">${ic.glyph}</div>
+      <div class="e-body">
+        <div class="e-title">${e.title}</div>
+        <div class="e-desc">${e.desc}</div>
+      </div>
+      <div class="e-time">${e.time}</div>
+      <div class="ack ${e.ack?'done':''}" onclick="ackEvent('${p.id}',${i})">${e.ack?'Reviewed':'Mark reviewed'}</div>
+    </div>`;
+  }).join('');
+}
+
+function renderDetail(p){
+  const marginPct = Math.round(((p.budget-p.actual)/p.budget)*100);
+  const barColor = p.status==='risk' ? 'var(--brick)' : (p.status==='warn' ? 'var(--amber)' : 'var(--teal)');
+  document.getElementById('detailPanel').innerHTML = `
+    <h3>Project Detail</h3>
+    <div class="d-title">${p.name}</div>
+    <div class="d-client">${p.client} · ${p.billing}</div>
+
+    <div class="stat-row"><div class="k">Budget</div><div class="v num">${fmtINR(p.budget)}</div></div>
+    <div class="stat-row"><div class="k">Actual Cost</div><div class="v num">${fmtINR(p.actual)}</div></div>
+    <div class="stat-row"><div class="k">Margin Remaining</div><div class="v num">${marginPct}%</div></div>
+    <div class="stat-row"><div class="k">Team Utilisation</div><div class="v num">${p.utilPct}%</div></div>
+
+    <div class="bar-wrap">
+      <div class="bar-label"><span>Budget Consumed</span><span class="num">${100-marginPct}%</span></div>
+      <div class="bar-bg"><div class="bar-fill" style="width:${100-marginPct}%; background:${barColor}"></div></div>
+    </div>
+
+    <div class="note">
+      <b>Why this matters:</b> without LiveMargin, this figure would only reach Finance at month-end close. Here, it's visible the moment it changes — closing the exact gap iProfit's own site names as its core problem.
+    </div>
+  `;
+}
+
+function selectProject(id){
+  selected = id;
+  const p = projects.find(x=>x.id===id);
+  renderList();
+  renderTimeline(p);
+  renderFeed(p);
+  renderDetail(p);
+}
+
+function ackEvent(pid, idx){
+  const p = projects.find(x=>x.id===pid);
+  p.events[idx].ack = true;
+  renderFeed(p);
+}
+
+selectProject(selected);
+</script>
+</body>
+</html>
